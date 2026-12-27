@@ -577,6 +577,109 @@ For false positive tuning: **[docs/false-positive-tuning.md](docs/false-positive
 
 ---
 
+## OrgGuard — AI Agent Governance & Approval Dashboard
+
+OrgGuard is the governance layer for AI agents built on Pipelock. It consists of two applications:
+
+- **OrgGuard Dashboard** (`http://localhost:3000`): Governance console showing organizational data (employees, departments, roles, resources, audit events, approvals, live monitoring). Authenticates automatically — no login required.
+- **OrgGuard AI Agent** (`http://localhost:3002`): Employee-facing AI assistant that requires Employee ID + Access Token authentication. All operations are checked against OrgGuard RBAC, department restrictions, and human approval policies.
+
+### Architecture
+
+```
+OrgGuard Dashboard (:3000) ─────────┐
+                                    ├─→ OrgGuard API (:8889) ─┬─→ SQLite DB (orgguard.db)
+OrgGuard AI Agent Frontend (:3002) ─┤                           │
+OrgGuard AI Agent Backend (:8081) ──┘                           │
+                                                                ▼
+                                                      Organizational data
+                                                      (employees, depts,
+                                                       roles, resources,
+                                                       audit, approvals)
+```
+
+### Authentication
+
+**Dashboard** — Opens automatically at `http://localhost:3000` with no credentials. Session is established via an HttpOnly session cookie (`orgguard_dashboard_session`) set by the `/api/v1/orgguard/dashboard/bootstrap` endpoint.
+
+**AI Agent** — Requires Employee ID + Access Token at `http://localhost:3002`. Tokens are provisioned via the `ORGGUARD_EMPLOYEE_TOKENS` environment variable (format: `employee_id:token,...`). The AI Agent validates tokens against the OrgGuard API before establishing a session.
+
+| Employee ID | Access Token | Department |
+|-------------|--------------|------------|
+| emp-dev-1 | tk-dev1 | Development |
+| emp-dev-2 | tk-dev2 | Development |
+| emp-hr-1 | tk-hr1 | Human Resources |
+| emp-hr-2 | tk-hr2 | Human Resources |
+| emp-fin-1 | tk-fin1 | Finance |
+| emp-fin-2 | tk-fin2 | Finance |
+| emp-test-1 | tk-test1 | Testing |
+| emp-test-2 | tk-test2 | Testing |
+
+### Chat History & Approval Workflow
+
+- **Persistent chat history:** Each employee has a separate conversation history stored in SQLite (`chat_messages` table). History survives logout, login, and application restarts.
+- **Conversation sidebar:** Conversations are grouped by ID with readable titles derived from the first user message, sorted by most recent activity.
+- **Relative timestamps:** "Just now", "5 minutes ago", "2 hours ago", "Yesterday", etc.
+- **Cross-department approval:** When an employee requests information outside their department, the Agent creates a pending approval request. The dashboard operator can approve or reject. On approval, the original task resumes automatically and the result appears in the employee's original conversation — no need to repeat the question.
+- **Single-use approval:** Each approval authorizes exactly one operation. Reusing a previous approval is rejected. A new question requires a new approval request.
+
+### Quick Start
+
+**Terminal 1 — OrgGuard API Backend (:8889):**
+```powershell
+[System.Environment]::SetEnvironmentVariable("ORGGUARD_EMPLOYEE_TOKENS", "emp-dev-1:tk-dev1,emp-dev-2:tk-dev2,emp-hr-1:tk-hr1,emp-hr-2:tk-hr2,emp-fin-1:tk-fin1,emp-fin-2:tk-fin2,emp-test-1:tk-test1,emp-test-2:tk-test2", [System.EnvironmentVariableTarget]::Process)
+[System.Environment]::SetEnvironmentVariable("ORGGUARD_SERVICE_TOKEN", "svc-orgguard-watcher", [System.EnvironmentVariableTarget]::Process)
+& ".\orgguard-api.exe" -listen 127.0.0.1:8889 -token test-token -db-path data\orgguard.db -business-db data\orgguard_business.db -workspace agent-workspace -seed demo
+```
+
+**Terminal 2 — OrgGuard Dashboard Frontend (:3000):**
+```powershell
+cd frontend
+npx serve -s dist -l 3000
+```
+Open: `http://localhost:3000` (automatic login)
+
+**Terminal 3 — AI Agent Backend (:8081):**
+```powershell
+cd agent-server
+& .\agent-server.exe
+```
+
+**Terminal 4 — AI Agent Frontend (:3002):**
+```powershell
+cd agent-frontend
+npm run build
+npx serve -s build -l 3002
+```
+Open: `http://localhost:3002` and log in with an Employee ID + Access Token from the table above.
+
+### API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/orgguard/dashboard/bootstrap` | GET | Bootstrap dashboard session, set HttpOnly cookie |
+| `/api/v1/orgguard/session` | GET | Validate employee token, return session identity |
+| `/api/v1/orgguard/login` | POST | AI Agent login (employee_id + token) |
+| `/api/v1/orgguard/chat/history` | GET | Load chat history for an employee |
+| `/api/v1/orgguard/chat/conversations` | GET | List grouped conversations for an employee |
+| `/api/v1/orgguard/chat/events` | GET | SSE event stream for chat/task events |
+| `/api/v1/orgguard/employees` | GET | List employees |
+| `/api/v1/orgguard/departments` | GET | List departments |
+| `/api/v1/orgguard/roles` | GET | List roles |
+| `/api/v1/orgguard/resources` | GET | List resources |
+| `/api/v1/orgguard/approvals` | GET | List approval requests |
+
+### RBAC & Department Restrictions
+
+- Developers can access Development data only; HR, Finance, Testing are restricted.
+- HR can access HR data only; Development, Finance, Testing are restricted.
+- Finance can access Finance data only; others are restricted.
+- Testing can access Testing data only; others are restricted.
+- Explicit DENY policies remain absolute — no approval can override them.
+- Approval is required for cross-department requests when the policy is `REQUIRE_APPROVAL`.
+
+---
+
 ## Deployment
 
 ```bash
