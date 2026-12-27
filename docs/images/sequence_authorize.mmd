@@ -1,0 +1,61 @@
+sequenceDiagram
+    autonumber
+    participant Emp as Employee
+    participant Agent as AI Agent
+    participant Proxy as Pipelock Proxy
+    participant API as OrgGuard API
+    participant Engine as Authorization Engine
+    participant Identity as Identity Service
+    participant Dept as Department Service
+    participant RBAC as RBAC Service
+    participant Resource as Resource Service
+    participant Approval as Approval Service
+    participant Audit as Audit Service
+    participant DB as SQLite Database
+
+    Emp->>Agent: Tool call (e.g., read employee records)
+    Agent->>Proxy: Mediated request
+    Proxy->>API: POST /api/v1/orgguard/authorize<br/>{employee_id, resource_id, operation}
+    
+    API->>Engine: Authorize(req)
+    
+    Engine->>Identity: GetEmployee(employee_id)
+    Identity->>DB: SELECT * FROM employees
+    DB-->>Identity: Employee record
+    Identity-->>Engine: Employee (active/not suspended)
+    
+    Engine->>Dept: GetDepartment(department_id)
+    Dept->>DB: SELECT * FROM departments
+    DB-->>Dept: Department record
+    Dept-->>Engine: Department
+    
+    Engine->>Resource: GetResource(resource_id)
+    Resource->>DB: SELECT * FROM resources
+    DB-->>Resource: Resource (sensitivity, owner_dept)
+    Resource-->>Engine: Resource
+    
+    Engine->>RBAC: HasPermission(employee, operation)
+    RBAC->>DB: SELECT roles, role_assignments, role_permissions
+    DB-->>RBAC: Role permissions
+    RBAC-->>Engine: Has/denied permission
+    
+    alt Policy DENY
+        Engine-->>API: Verdict = DENY
+    else Approval elevates
+        Engine->>Approval: IsApprovalActive()
+        Approval->>DB: SELECT * FROM approvals
+        DB-->>Approval: Approval record
+        Approval-->>Engine: Active? yes/no
+        Engine-->>API: Verdict = ALLOW (via approval)
+    else Sensitivity baseline
+        Engine-->>API: Verdict = ALLOW/REDACT/REQUIRE_APPROVAL
+    end
+    
+    Engine->>Audit: Log entry (decision, reason, timestamp)
+    Audit->>DB: INSERT INTO org_audit_entries
+    DB-->>Audit: Inserted
+    Audit-->>Engine: OK
+    
+    API-->>Proxy: JSON decision {verdict, reason}
+    Proxy-->>Agent: Forward request or return 403
+    Agent-->>Emp: Result or access denied

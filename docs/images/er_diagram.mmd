@@ -1,0 +1,165 @@
+erDiagram
+    employees ||--o{ role_assignments : "has"
+    departments ||--o{ employees : "contains"
+    departments ||--o{ departments : "parent/child"
+    roles ||--o{ role_assignments : "assigned via"
+    roles ||--o{ role_permissions : "includes"
+    permissions ||--o{ role_permissions : "granted by"
+    resources ||--o{ org_policies : "governed by"
+    departments ||--o{ org_policies : "applies to"
+    approvals }o--|| employees : "requested by"
+    approvals }o--|| resources : "for resource"
+    org_audit_entries }o--|| employees : "records decision for"
+    org_audit_entries }o--|| resources : "records decision for"
+
+    employees {
+        string id PK
+        string name
+        string email
+        string department_id FK
+        string status "active/suspended"
+        datetime created_at
+        datetime updated_at
+    }
+
+    departments {
+        string id PK
+        string name
+        string description
+        string parent_id FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    roles {
+        string id PK
+        string name
+        string description
+        string department_id FK
+        datetime created_at
+        datetime updated_at
+    }
+
+    permissions {
+        string id PK
+        string name
+        string description
+        datetime created_at
+    }
+
+    role_permissions {
+        string role_id PK,FK
+        string permission_id PK,FK
+    }
+
+    role_assignments {
+        string id PK
+        string employee_id FK
+        string role_id FK
+        string department_id FK
+        datetime effective_from
+        datetime expires_at
+        datetime created_at
+    }
+
+    resources {
+        string id PK
+        string name
+        string description
+        string type
+        string owner_department_id FK
+        string sensitivity "public/internal/confidential/restricted"
+        datetime created_at
+        datetime updated_at
+    }
+
+    org_policies {
+        string id PK
+        string name
+        string description
+        string effect "ALLOW/DENY/REQUIRE_APPROVAL/REDACT"
+        string subject_dept
+        string subject_role
+        string resource_id FK
+        string operation
+        bool approvable
+        string row_scope
+        string field_scope
+        int priority
+        bool enabled
+        int version
+        datetime created_at
+        datetime updated_at
+    }
+
+    org_policy_versions {
+        int version PK
+        text snapshot_json
+        string changed_by
+        string reason
+        datetime created_at
+    }
+
+    approvals {
+        string id PK
+        string employee_id FK
+        string resource_id FK
+        string operation
+        string department_id FK
+        string reason
+        string status "pending/approved/rejected/expired/revoked"
+        string requested_by
+        string approved_by
+        string rejected_by
+        datetime approved_at
+        datetime rejected_at
+        datetime expires_at
+        datetime effective_from
+        datetime created_at
+        datetime updated_at
+    }
+
+    approval_counter {
+        int id PK
+        int counter
+    }
+
+    org_audit_entries {
+        string id PK
+        string employee_id FK
+        string employee_name
+        string department_id FK
+        string department_name
+        string resource_id FK
+        string resource_name
+        string operation
+        string decision "ALLOW/DENY/REDACT/REQUIRE_APPROVAL"
+        string reason
+        datetime timestamp
+        string source "authz_engine/approval_service/mcp/api/cli"
+        string details
+        string policy_version
+    }
+
+    chat_tasks {
+        string id PK
+        string approval_id UK,FK
+        string employee_id FK
+        string department_id
+        string prompt
+        text plan_json
+        string status
+        text result_json
+        string error
+        datetime created_at
+        datetime updated_at
+    }
+
+    chat_messages {
+        string id PK
+        string session_id
+        string role "user/assistant/system"
+        text content
+        datetime timestamp
+        string token_bound
+    }
