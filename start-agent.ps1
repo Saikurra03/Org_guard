@@ -6,8 +6,10 @@ $agentExe = Join-Path $agentDir 'agent-server.exe'
 
 # Ensure employee token binding is configured for the OrgGuard API process.
 # PowerShell $env: variables set here are inherited by child processes started via Start-Process.
+# Set ORGGUARD_EMPLOYEE_TOKENS before running this script:
+#   [System.Environment]::SetEnvironmentVariable("ORGGUARD_EMPLOYEE_TOKENS", "emp-dev-1:tk-dev1,...", [System.EnvironmentVariableTarget]::Process)
 if ([string]::IsNullOrWhiteSpace($env:ORGGUARD_EMPLOYEE_TOKENS)) {
-    $env:ORGGUARD_EMPLOYEE_TOKENS = 'emp-dev-1:tk-dev1,emp-dev-2:tk-dev2,emp-hr-1:tk-hr1,emp-hr-2:tk-hr2,emp-fin-1:tk-fin1,emp-fin-2:tk-fin2,emp-test-1:tk-test1,emp-test-2:tk-test2'
+    throw 'ORGGUARD_EMPLOYEE_TOKENS is required. Set it before running this script (employee_id:token,...).'
 }
 if ([string]::IsNullOrWhiteSpace($env:ORGGUARD_SERVICE_TOKEN)) {
     $env:ORGGUARD_SERVICE_TOKEN = 'svc-orgguard-watcher'

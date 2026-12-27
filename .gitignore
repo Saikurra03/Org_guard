@@ -37,6 +37,12 @@ Thumbs.db
 *.log
 pipelock-audit.log
 
+# Databases (don't commit real organizational data)
+*.db
+*.db-shm
+*.db-wal
+/data/
+
 # Environment files
 .env
 .env.*
@@ -73,11 +79,12 @@ deploy/wasm-verify/*.tar.gz
 scripts/__pycache__/
 __pycache__/
 
-# Scratch directories conductor tests create under their package directory,
-# because the config validator rejects fleet paths under world-writable /tmp.
-# Ignored so tests running in parallel do not show up as source changes.
-.bootstrap-test-*/
-.bootstrap-apply-test-*/
-.bootstrap-cli-*/
-.publish-bootstrap-test-*/
-.runtime-conductor-*/
+# Runtime-conductor test directories
+. bootstrap-test-*/
+. bootstrap-apply-test-*/
+. bootstrap-cli-*/
+. publish-bootstrap-test-*/
+. runtime-conductor-*/
+
+# Final report artifacts (binary, not source)
+FINAL_DOC/
