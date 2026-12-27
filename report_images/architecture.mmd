@@ -1,0 +1,65 @@
+flowchart TB
+    %% External actors
+    Employee[👤 Employee]
+    Agent[🤖 AI Agent]
+    
+    %% Pipelock (existing)
+    subgraph Pipelock[🔒 Pipelock AI Agent Firewall]
+        Proxy[Proxy: Fetch/CONNECT/WS/MCP]
+        Scanner[Scanner Pipeline: URL/DLP/SSRF/Injection]
+        Recorder[Flight Recorder: Signed Receipts]
+    end
+    
+    %% OrgGuard / Agent Astra (new)
+    subgraph OrgGuard[🛡️ OrgGuard / Agent Astra - Authorization Layer]
+        API[HTTP API: /api/v1/orgguard/*]
+        Engine[Authorization Engine: Authorize()]
+        Identity[Identity Service: employees]
+        Dept[Department Service: departments]
+        RBAC[RBAC Service: roles, permissions, assignments]
+        Resource[Resource Service: classified resources]
+        Approval[Approval Service: elevation workflows]
+        Audit[Audit Service: decision audit trail]
+    end
+    
+    %% Databases
+    subgraph SQLite[🗄️ SQLite Databases]
+        EmpDB[(employees)]
+        DeptDB[(departments)]
+        RoleDB[(roles, role_permissions, role_assignments)]
+        ResDB[(resources)]
+        ApprDB[(approvals)]
+        AuditDB[(org_audit_entries)]
+    end
+    
+    %% Connections
+    Employee -->|1. Tool call / request| Agent
+    Agent -->|2. Mediated request| Proxy
+    Proxy -->|3. Authz hook| Engine
+    Engine -->|4a. Validate employee| Identity
+    Engine -->|4b. Validate department| Dept
+    Engine -->|4c. Check permissions| RBAC
+    Engine -->|4d. Look up resource| Resource
+    Engine -->|4e. Approval elevation?| Approval
+    Engine -->|5. Compute verdict| API
+    
+    Identity -->|read/write| EmpDB
+    Dept -->|read/write| DeptDB
+    RBAC -->|read/write| RoleDB
+    Resource -->|read/write| ResDB
+    Approval -->|read/write| ApprDB
+    Audit -->|write| AuditDB
+    
+    Engine -->|6. Log audit decision| Audit
+    Engine -->|7. Return verdict| Proxy
+    Proxy -->|8. Forward or block| Agent
+    Agent -->|9. Response| Employee
+    
+    %% Styling
+    classDef existing fill:#e1f5e1,stroke:#2e7d32,stroke-width:2px
+    classDef new fill:#e3f2fd,stroke:#1565c0,stroke-width:2px
+    classDef db fill:#fff3e0,stroke:#ef6c00,stroke-width:2px
+    
+    class Proxy,Scanner,Recorder existing
+    class API,Engine,Identity,Dept,RBAC,Resource,Approval,Audit new
+    class EmpDB,DeptDB,RoleDB,ResDB,ApprDB,AuditDB db

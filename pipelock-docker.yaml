@@ -1,0 +1,57 @@
+# Pipelock config for Docker Compose OrgGuard deployment
+version: 1
+mode: balanced
+enforce: null
+explain_blocks: null
+api_allowlist:
+    - '*.anthropic.com'
+    - '*.openai.com'
+    - github.com
+    - '*.github.com'
+    - '*.githubusercontent.com'
+    - registry.npmjs.org
+suppress: []
+fetch_proxy:
+    listen: 0.0.0.0:8888
+    timeout_seconds: 30
+    max_response_mb: 10
+    user_agent: Pipelock Fetch/1.0
+    monitoring:
+        max_url_length: 8000
+        entropy_threshold: 4.5
+        subdomain_entropy_threshold: 4
+        max_requests_per_minute: 60
+        max_data_per_minute: 0
+        blocklist:
+            - '*.pastebin.com'
+            - '*.hastebin.com'
+            - '*.paste.ee'
+            - '*.transfer.sh'
+            - '*.file.io'
+            - '*.requestbin.com'
+        subdomain_entropy_exclusions:
+            - files.pythonhosted.org
+            - pypi.org
+            - objects.githubusercontent.com
+        query_entropy_exclusions: []
+        path_entropy_exclusions:
+            - scheme: https
+              host: docs.google.com
+              path_prefix: /document/d/
+              google_editor_id: true
+              reason: Google Docs document ID
+            - scheme: https
+              host: docs.google.com
+              path_prefix: /spreadsheets/d/
+              google_editor_id: true
+              reason: Google Sheets spreadsheet ID
+            - scheme: https
+              host: docs.google.com
+              path_prefix: /presentation/d/
+              google_editor_id: true
+              reason: Google Slides presentation ID
+            - scheme: https
+              host: docs.google.com
+              path_prefix: /forms/d/e/
+              google_editor_id: true
+              reason: Google Forms published response ID

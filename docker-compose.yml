@@ -1,0 +1,61 @@
+services:
+  pipelock-backend:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        - VERSION=0.0.0-dev.docker
+        - BUILD_DATE=${BUILD_DATE:-unknown}
+        - GIT_COMMIT=${GIT_COMMIT:-unknown}
+    command: >
+      run
+      --config /etc/pipelock/pipelock.yaml
+      --listen 0.0.0.0:8888
+      --orgguard-enabled
+      --orgguard-db-path /data/orgguard.db
+      --orgguard-trusted-proxy-secret ${ORGGUARD_TRUSTED_PROXY_SECRET:-changeme-in-production}
+      --orgguard-bearer-token ${ORGGUARD_BEARER_TOKEN:-changeme-in-production}
+    ports:
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:8889:8889"
+    volumes:
+      - ./pipelock-docker.yaml:/etc/pipelock/pipelock.yaml:ro
+      - orgguard-data:/data
+    environment:
+      - PIPELOCK_ORGGUARD_ENABLED=true
+      - PIPELOCK_ORGGUARD_DB_PATH=/data/orgguard.db
+      - PIPELOCK_ORGGUARD_TRUSTED_PROXY_SECRET=${ORGGUARD_TRUSTED_PROXY_SECRET:-changeme-in-production}
+      - PIPELOCK_ORGGUARD_BEARER_TOKEN=${ORGGUARD_BEARER_TOKEN:-changeme-in-production}
+    networks:
+      - orgguard-net
+    restart: unless-stopped
+    stop_grace_period: 10m
+    healthcheck:
+      test: ["CMD", "/pipelock", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+  orgguard-frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - API_BASE=http://127.0.0.1:8889/api/v1/orgguard
+    networks:
+      - orgguard-net
+    depends_on:
+      pipelock-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  orgguard-net:
+    driver: bridge
+
+volumes:
+  orgguard-data:
+    driver: local

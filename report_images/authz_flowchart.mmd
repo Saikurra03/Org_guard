@@ -1,0 +1,68 @@
+flowchart TD
+    Start([Authorize Request]) --> ValidateInput{Employee ID<br/>empty?}
+    ValidateInput -- Yes --> DENY1[DENY<br/>employee ID required]
+    ValidateInput -- No --> ValidateResource{Resource ID<br/>empty?}
+    ValidateResource -- Yes --> DENY2[DENY<br/>resource ID required]
+    ValidateResource -- No --> ValidateOp{Operation<br/>valid?}
+    ValidateOp -- No --> DENY3[DENY<br/>invalid operation]
+    ValidateOp -- Yes --> GetEmployee{Get employee<br/>from identity store}
+    GetEmployee -- Not found --> DENY4[DENY<br/>employee not found]
+    GetEmployee -- Found --> CheckActive{Employee<br/>active?}
+    CheckActive -- No --> DENY5[DENY<br/>employee suspended]
+    CheckActive -- Yes --> GetDept{Get department}
+    GetDept -- Not found --> DENY6[DENY<br/>department not found]
+    GetDept -- Found --> GetResource{Get resource}
+    GetResource -- Not found --> DENY7[DENY<br/>resource not found]
+    GetResource -- Found --> CheckPerm{Employee has<br/>permission for<br/>operation?}
+    CheckPerm -- No --> DENY8[DENY<br/>missing permission]
+    CheckPerm -- Yes --> EvalPolicy{Evaluate org policy}
+    EvalPolicy -- Policy DENY --> DENY9[DENY<br/>explicit deny policy]
+    EvalPolicy -- Policy REQUIRE_APPROVAL --> CheckApproval{Active approval?}
+    CheckApproval -- Yes --> ALLOW1[ALLOW<br/>via active approval]
+    CheckApproval -- No --> REQ_APPROVAL[REQUIRE_APPROVAL<br/>explicit approval required]
+    EvalPolicy -- Policy ALLOW --> ALLOW2[ALLOW<br/>via policy]
+    EvalPolicy -- Policy REDACT --> REDACT[REDACT<br/>cross-dept confidential]
+    EvalPolicy -- No policy match --> Sensitivity{Resource sensitivity}
+    Sensitivity -- RESTRICTED --> REQ_APPROVAL2[REQUIRE_APPROVAL<br/>restricted resource]
+    Sensitivity -- CONFIDENTIAL cross-dept --> REDACT2[REDACT<br/>cross-dept confidential]
+    Sensitivity -- CONFIDENTIAL same-dept --> ALLOW3[ALLOW<br/>same-dept confidential]
+    Sensitivity -- INTERNAL/PUBLIC --> ALLOW4[ALLOW<br/>internal/public]
+    
+    ALLOW1 --> Log[Audit: log decision]
+    ALLOW2 --> Log
+    ALLOW3 --> Log
+    ALLOW4 --> Log
+    REQ_APPROVAL --> Log
+    REQ_APPROVAL2 --> Log
+    REDACT --> Log
+    REDACT2 --> Log
+    DENY1 --> Log
+    DENY2 --> Log
+    DENY3 --> Log
+    DENY4 --> Log
+    DENY5 --> Log
+    DENY6 --> Log
+    DENY7 --> Log
+    DENY8 --> Log
+    DENY9 --> Log
+    
+    Log --> Return[Return decision to caller]
+
+    style DENY1 fill:#ffcdd2,stroke:#d32f2f
+    style DENY2 fill:#ffcdd2,stroke:#d32f2f
+    style DENY3 fill:#ffcdd2,stroke:#d32f2f
+    style DENY4 fill:#ffcdd2,stroke:#d32f2f
+    style DENY5 fill:#ffcdd2,stroke:#d32f2f
+    style DENY6 fill:#ffcdd2,stroke:#d32f2f
+    style DENY7 fill:#ffcdd2,stroke:#d32f2f
+    style DENY8 fill:#ffcdd2,stroke:#d32f2f
+    style DENY9 fill:#ffcdd2,stroke:#d32f2f
+    style ALLOW1 fill:#c8e6c9,stroke:#388e3c
+    style ALLOW2 fill:#c8e6c9,stroke:#388e3c
+    style ALLOW3 fill:#c8e6c9,stroke:#388e3c
+    style ALLOW4 fill:#c8e6c9,stroke:#388e3c
+    style REQ_APPROVAL fill:#fff9c4,stroke:#fbc02d
+    style REQ_APPROVAL2 fill:#fff9c4,stroke:#fbc02d
+    style REDACT fill:#ffe0b2,stroke:#ef6c00
+    style REDACT2 fill:#ffe0b2,stroke:#ef6c00
+    style Log fill:#e1f5fe,stroke:#0277bd

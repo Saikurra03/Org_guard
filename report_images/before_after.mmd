@@ -1,0 +1,46 @@
+flowchart LR
+    subgraph Before["Before: Plain Pipelock"]
+    B1[AI Agent sends<br/>tool call]
+    B2[Pipelock Proxy<br/>intercepts]
+    B3[Scanner: URL/DLP/SSRF<br/>Injection check]
+    B4{{Scanner PASS?}}
+    B5[Request forwarded<br/>to target]
+    B6[Request blocked<br/>403 Forbidden]
+    
+    B1 --> B2
+    B2 --> B3
+    B3 --> B4
+    B4 -- Yes --> B5
+    B4 -- No --> B6
+    end
+
+    subgraph After["After: Agent Astra (Pipelock + OrgGuard)"]
+    A1[AI Agent sends<br/>tool call]
+    A2[Pipelock Proxy<br/>intercepts]
+    A3[Scanner: URL/DLP/SSRF<br/>Injection check]
+    A4{{Scanner PASS?}}
+    A5[Authorization Hook:<br/>OrgGuard Authorize()]
+    A6{{Authorized?}}
+    A7[Request forwarded<br/>to target]
+    A8[Request blocked<br/>403 Forbidden<br/>with verdict/reason]
+    A9[Audit entry written<br/>to SQLite]
+    
+    A1 --> A2
+    A2 --> A3
+    A3 --> A4
+    A4 -- Yes --> A5
+    A4 -- No --> A8
+    A5 --> A6
+    A6 -- ALLOW --> A7
+    A6 -- DENY --> A8
+    A6 -- REQUIRE_APPROVAL --> A8
+    A6 -- REDACT --> A8
+    A7 --> A9
+    A8 --> A9
+    end
+
+    %% Styling
+    classDef before fill:#f9f,stroke:#333,stroke-width:2px
+    classDef after fill:#bbf,stroke:#333,stroke-width:2px
+    class B1,B2,B3,B4,B5,B6 before
+    class A1,A2,A3,A4,A5,A6,A7,A8,A9 after
